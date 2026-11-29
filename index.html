@@ -75,6 +75,9 @@
   #qopts button { text-align: left; padding: 13px 15px; }
   #qopts button.ok { background: #1f9d5533; border-color: #1f9d55; }
   #qopts button.no { background: #e0333333; border-color: #e03333; }
+  .qnav { display: flex; gap: 10px; margin-top: 22px; }
+  .qnav button { flex: 1; padding: 12px; }
+  .qnav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .qscore { font-size: 30px; font-weight: 700; margin: 8px 0 20px; }
   .qwrong { padding: 10px 0; border-bottom: 1px solid var(--line); }
 
@@ -508,6 +511,11 @@ $('spd').onclick = () => {
 $('hidemean').onchange = e => $('list').classList.toggle('nomean', e.target.checked)
 
 onkeydown = e => {
+  // 퀴즈: ←/→ 로 이전/다음. 꺼진(disabled) 버튼은 click() 해도 아무 일 없다
+  if (!$('quiz').hidden && $('qnext')) {
+    if (e.key === 'ArrowLeft') $('qprev').click()
+    if (e.key === 'ArrowRight') $('qnext').click()
+  }
   if ($('list').hidden) return
   if (e.key === ' ') { e.preventDefault(); toggle() }
   if (e.key === 'ArrowDown') play(i + 1)
@@ -562,6 +570,8 @@ $('quizgo').onclick = () => {
   askQ()
 }
 
+// 답하면 자동으로 넘어가지 않는다. 정답·오답을 읽을 시간을 사용자가 정하게 이전/다음 버튼으로 옮긴다.
+// 지나간 문제로 돌아가면 고른 답과 정답이 칠해진 채로 보이고, 다시 고를 수는 없다 (점수는 첫 답 기준).
 function askQ() {
   const q = qs[qi]
   if (!q) return showResult()
@@ -569,28 +579,44 @@ function askQ() {
     `<div class="qmeta">${qi + 1} / ${qs.length} · 맞음 ${hit} · 틀림 ${miss.length}</div>
      <div class="qtype">${q.type}</div>
      <div class="qprompt"></div>
-     <div id="qopts"></div>`
+     <div id="qopts"></div>
+     <div class="qnav"><button id="qprev">◀ 이전</button><button id="qnext">다음 ▶</button></div>`
   $('quiz').querySelector('.qprompt').textContent = q.prompt
   $('qopts').append(...q.opts.map(o => {
     const b = document.createElement('button')
     b.textContent = o
-    b.onclick = () => answer(b, o)
+    b.onclick = () => answer(o)
     return b
   }))
+  $('qprev').disabled = qi === 0
+  $('qprev').onclick = () => { qi--; askQ() }
+  $('qnext').onclick = () => { qi++; askQ() }
+  paintQ()
 }
 
-function answer(btn, chosen) {
-  const q = qs[qi]
-  const right = chosen === q.answer
+// 답한 문제면 보기를 잠그고 칠한다. 다음 버튼은 답한 뒤에야 켜진다
+function paintQ() {
+  const q = qs[qi], done = 'chosen' in q
   for (const b of $('qopts').children) {
+    if (!done) continue
     b.onclick = null
     if (b.textContent === q.answer) b.classList.add('ok')
+    else if (b.textContent === q.chosen) b.classList.add('no')
   }
+  $('qnext').disabled = !done
+  $('qnext').textContent = qi === qs.length - 1 ? '결과 보기' : '다음 ▶'
+  $('qnext').classList.toggle('primary', done)
+}
+
+function answer(chosen) {
+  const q = qs[qi]
+  q.chosen = chosen
+  const right = chosen === q.answer
   if (right) hit++
-  else { btn.classList.add('no'); miss.push(q) }
+  else miss.push(q)
   logAttempt(q.src.seq, right, '퀴즈')
-  qi++
-  setTimeout(askQ, right ? 700 : 1800)
+  $('quiz').querySelector('.qmeta').textContent = `${qi + 1} / ${qs.length} · 맞음 ${hit} · 틀림 ${miss.length}`
+  paintQ()
 }
 
 function showResult() {
