@@ -76,6 +76,10 @@
   #qopts button.ok { background: #1f9d5533; border-color: #1f9d55; }
   #qopts button.no { background: #e0333333; border-color: #e03333; }
   .qsub { font-size: 13px; opacity: .7; margin-top: 3px; }
+  #qopts button.done { display: flex; gap: 10px; align-items: center; }
+  #qopts button.done > .qv { flex: 1; }
+  .say { color: var(--accent); font-size: 20px; padding: 6px; margin: -6px; cursor: pointer; }
+  .qprompt .say { margin-left: 4px; vertical-align: 2px; }
   .qnav { display: flex; gap: 10px; margin-top: 22px; }
   .qnav button { flex: 1; padding: 12px; }
   .qnav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -334,6 +338,8 @@ fetch('segments.json').then(r => r.json()).then(d => {
     if (!wordsOf.has(s.meaning)) wordsOf.set(s.meaning, new Set())
     meaningsOf.get(s.word).add(s.meaning)
     wordsOf.get(s.meaning).add(s.word)
+    if (!segOf.has(s.word)) segOf.set(s.word, s)
+    if (!segOf.has(s.meaning)) segOf.set(s.meaning, s)
   }
   $('grid').append(starChip, weakChip, ...[...new Set(segs.map(s => s.lesson))].map(L => {
     const b = document.createElement('button')
@@ -351,6 +357,7 @@ fetch('segments.json').then(r => r.json()).then(d => {
 
 function show(name, title) {
   $('au').pause()
+  say.pause()
   $('title').textContent = title
   $('grid').hidden = name !== 'grid'
   $('list').hidden = name !== 'list'
@@ -525,6 +532,35 @@ onkeydown = e => {
 
 /* ---------- 퀴즈 ---------- */
 
+// 발음 듣기. 듣기용 #au 와 따로 둔다 — 퀴즈 중엔 check() 가 #au 에서 손을 떼서 영단어 끝에서 못 멈춘다.
+// 강 mp3 에서 start ~ wordEnd(영단어 부분)만 튼다. timeupdate(~250ms)로 끊으면 뜻이 새어 나와서 rAF 로 끊는다
+const say = new Audio()
+let sayFile = null, sayEnd = 0
+function speak(s) {
+  $('au').pause()
+  if (sayFile !== s.file) { sayFile = s.file; say.src = 'mp3/' + s.file }
+  sayEnd = s.wordEnd
+  if (say.readyState >= 1) say.currentTime = s.start
+  else say.addEventListener('loadedmetadata', () => say.currentTime = s.start, { once: true })
+  say.play()                       // 클릭 안에서 바로 불러야 iOS 가 막지 않는다
+  requestAnimationFrame(function t() {
+    if (say.paused) return
+    if (say.currentTime >= sayEnd) say.pause()
+    else requestAnimationFrame(t)
+  })
+}
+// 보기 값(단어 또는 뜻) → 그 소리를 가진 항목. 같은 철자·뜻이 여럿이면 첫 번째로 충분하다 (소리는 영단어뿐)
+const segOf = new Map()
+function sayBtn(seg) {
+  const b = document.createElement('span')   // 보기 <button> 안에 들어가므로 button 은 못 쓴다
+  b.className = 'say'
+  b.setAttribute('role', 'button')
+  b.setAttribute('aria-label', '발음 듣기')
+  b.textContent = '🔊'
+  b.onclick = e => { e.stopPropagation(); speak(seg) }
+  return b
+}
+
 let qs = [], qi = 0, hit = 0, miss = []
 
 function shuffle(a) {
@@ -583,10 +619,13 @@ function askQ() {
      <div id="qopts"></div>
      <div class="qnav"><button id="qprev">◀ 이전</button><button id="qnext">다음 ▶</button></div>`
   $('quiz').querySelector('.qprompt').textContent = q.prompt
+  // 뜻 고르기는 문제가 영단어라 처음부터 들려준다. 단어 고르기는 소리가 곧 정답이라 답한 뒤에 (paintQ)
+  if (q.type === '뜻 고르기') $('quiz').querySelector('.qprompt').append(sayBtn(q.src))
   $('qopts').append(...q.opts.map(o => {
     const b = document.createElement('button')
     b.value = o                   // 답한 뒤 아래에 짝이 붙어 textContent 로는 비교가 안 된다
-    b.textContent = o
+    const v = document.createElement('div'); v.className = 'qv'; v.textContent = o
+    b.append(v)
     b.onclick = () => answer(o)
     return b
   }))
@@ -599,19 +638,22 @@ function askQ() {
 // 답한 문제면 보기를 잠그고 칠한다. 다음 버튼은 답한 뒤에야 켜진다
 function paintQ() {
   const q = qs[qi], done = 'chosen' in q
+  if (done && q.type === '단어 고르기' && !$('quiz').querySelector('.qprompt .say'))
+    $('quiz').querySelector('.qprompt').append(sayBtn(q.src))
   for (const b of $('qopts').children) {
-    if (!done) continue
+    if (!done || b.classList.contains('done')) continue
     b.onclick = null
+    b.classList.add('done')
+    b.append(sayBtn(b.value === q.answer ? q.src : segOf.get(b.value)))
     if (b.value === q.answer) { b.classList.add('ok'); continue }
     if (b.value === q.chosen) b.classList.add('no')
     // 오답 보기도 무슨 단어·뜻인지 같이 보여준다. 정답 보기의 짝은 문제 자체라 생략.
     // 같은 철자·같은 뜻이 여러 개일 수 있어(raise 등) 전부 잇는다
-    if (b.querySelector('.qsub')) continue
     const pair = q.type === '뜻 고르기' ? wordsOf.get(b.value) : meaningsOf.get(b.value)
     const sub = document.createElement('div')
     sub.className = 'qsub'
     sub.textContent = [...pair ?? []].join(q.type === '뜻 고르기' ? ', ' : ' / ')
-    b.append(sub)
+    b.firstChild.append(sub)
   }
   $('qnext').disabled = !done
   $('qnext').textContent = qi === qs.length - 1 ? '결과 보기' : '다음 ▶'
