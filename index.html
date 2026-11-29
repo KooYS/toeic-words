@@ -75,6 +75,7 @@
   #qopts button { text-align: left; padding: 13px 15px; }
   #qopts button.ok { background: #1f9d5533; border-color: #1f9d55; }
   #qopts button.no { background: #e0333333; border-color: #e03333; }
+  .qsub { font-size: 13px; opacity: .7; margin-top: 3px; }
   .qnav { display: flex; gap: 10px; margin-top: 22px; }
   .qnav button { flex: 1; padding: 12px; }
   .qnav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -584,6 +585,7 @@ function askQ() {
   $('quiz').querySelector('.qprompt').textContent = q.prompt
   $('qopts').append(...q.opts.map(o => {
     const b = document.createElement('button')
+    b.value = o                   // 답한 뒤 아래에 짝이 붙어 textContent 로는 비교가 안 된다
     b.textContent = o
     b.onclick = () => answer(o)
     return b
@@ -600,8 +602,16 @@ function paintQ() {
   for (const b of $('qopts').children) {
     if (!done) continue
     b.onclick = null
-    if (b.textContent === q.answer) b.classList.add('ok')
-    else if (b.textContent === q.chosen) b.classList.add('no')
+    if (b.value === q.answer) { b.classList.add('ok'); continue }
+    if (b.value === q.chosen) b.classList.add('no')
+    // 오답 보기도 무슨 단어·뜻인지 같이 보여준다. 정답 보기의 짝은 문제 자체라 생략.
+    // 같은 철자·같은 뜻이 여러 개일 수 있어(raise 등) 전부 잇는다
+    if (b.querySelector('.qsub')) continue
+    const pair = q.type === '뜻 고르기' ? wordsOf.get(b.value) : meaningsOf.get(b.value)
+    const sub = document.createElement('div')
+    sub.className = 'qsub'
+    sub.textContent = [...pair ?? []].join(q.type === '뜻 고르기' ? ', ' : ' / ')
+    b.append(sub)
   }
   $('qnext').disabled = !done
   $('qnext').textContent = qi === qs.length - 1 ? '결과 보기' : '다음 ▶'
