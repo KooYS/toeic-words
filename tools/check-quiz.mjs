@@ -18,9 +18,9 @@ for (const s of segs) {
 
 const el = () => ({ onclick: null, innerHTML: '', append() {}, querySelector: el, children: [] })
 const { makeQ } = new Function(
-  'segs', 'meaningsOf', 'wordsOf', '$', 'show', 'picked', 'document',
+  'segs', 'meaningsOf', 'wordsOf', '$', 'show', 'picked', 'document', 'Audio',
   src + '; return { makeQ }'
-)(segs, meaningsOf, wordsOf, el, () => {}, () => segs, { addEventListener() {} })
+)(segs, meaningsOf, wordsOf, el, () => {}, () => segs, { addEventListener() {} }, function () {})
 
 let meaningQ = 0, wordQ = 0
 for (const e of segs) {
