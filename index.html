@@ -161,7 +161,7 @@ const sb = window.supabase.createClient(
 let me = null
 const star = new Set()   // 손으로 찜한 seq
 const weak = new Set()   // 자주 틀린 seq (attempts 에서 계산)
-const WEAK_MIN = 2       // 오답 이 횟수 이상이면 '자주 틀림'
+const WEAK_MIN = 1       // 오답 이 횟수 이상이면 '자주 틀림'. 한 번만 틀려도 넣는다
 
 sb.auth.onAuthStateChange(async (_e, s) => {   // 첫 로드 때도 INITIAL_SESSION 으로 한 번 온다
   me = s?.user ?? null
