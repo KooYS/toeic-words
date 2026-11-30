@@ -83,7 +83,8 @@
          color: var(--accent); background: #6c4cf11f; }
   .say:active { background: #6c4cf140; }
   .say svg { width: 18px; height: 18px; }
-  .qprompt .say { margin-left: 8px; vertical-align: 3px; }
+  /* 글자와 스피커를 세로 가운데로. vertical-align 은 글꼴마다 기준선이 달라 어긋난다 */
+  .qprompt { display: flex; align-items: center; gap: 10px; }
   .qnav { display: flex; gap: 10px; margin-top: 22px; }
   .qnav button { flex: 1; padding: 12px; }
   .qnav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
