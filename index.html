@@ -78,8 +78,12 @@
   .qsub { font-size: 13px; opacity: .7; margin-top: 3px; }
   #qopts button.done { display: flex; gap: 10px; align-items: center; }
   #qopts button.done > .qv { flex: 1; }
-  .say { color: var(--accent); font-size: 20px; padding: 6px; margin: -6px; cursor: pointer; }
-  .qprompt .say { margin-left: 4px; vertical-align: 2px; }
+  .say { flex: none; display: inline-flex; align-items: center; justify-content: center;
+         width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+         color: var(--accent); background: #6c4cf11f; }
+  .say:active { background: #6c4cf140; }
+  .say svg { width: 18px; height: 18px; }
+  .qprompt .say { margin-left: 8px; vertical-align: 3px; }
   .qnav { display: flex; gap: 10px; margin-top: 22px; }
   .qnav button { flex: 1; padding: 12px; }
   .qnav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -556,7 +560,10 @@ function sayBtn(seg) {
   b.className = 'say'
   b.setAttribute('role', 'button')
   b.setAttribute('aria-label', '발음 듣기')
-  b.textContent = '🔊'
+  // 이모지는 기기마다 모양·색이 달라서 앱 강조색을 따르는 SVG 로 그린다
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" ' +
+    'fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18.3 6.3a8 8 0 0 1 0 11.4"/></svg>'
   b.onclick = e => { e.stopPropagation(); speak(seg) }
   return b
 }
